@@ -10,7 +10,7 @@ import androidx.compose.foundation.*
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items as lazyItems
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -179,7 +179,7 @@ fun Home(items: List<Component>, cats: List<Category>, query: String, onQuery: (
         }
         item { GText("Recently added", 18, FontWeight.SemiBold) }
         if (items.isEmpty()) item { Empty("Nothing here yet. Tap + to add your first part.") }
-        lazyItems(items.take(5), key = { it.id }) { ItemRow(it, open) }
+        items(items.take(5), key = { it.id }) { ItemRow(it, open) }
     }
 }
 
@@ -206,7 +206,7 @@ fun Parts(items: List<Component>, query: String, onQuery: (String) -> Unit, open
             }
         }
         if (list.isEmpty()) item { Empty("No matching components.") }
-        lazyItems(list, key = { it.id }) { ItemRow(it, open) }
+        items(list, key = { it.id }) { ItemRow(it, open) }
     }
 }
 
@@ -221,7 +221,7 @@ fun Categories(items: List<Component>, cats: List<Category>, add: (String) -> Un
                 Pill("Add", true) { add(name); name = "" }
             }
         }
-        lazyItems(cats, key = { it.id }) { c ->
+        items(cats, key = { it.id }) { c ->
             Glass(Modifier.fillMaxWidth()) {
                 Row { GText(c.name, 16, mod = Modifier.weight(1f)); GText("${items.count { it.category == c.name }}", 16, alpha = .6f) }
             }
@@ -263,13 +263,13 @@ fun Settings(vm: VM, items: List<Component>) {
         GText("Settings", 28, FontWeight.Bold)
         Glass(Modifier.fillMaxWidth()) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                GText("Dark theme", 16, mod = Modifier.weight(1f)); Switch(vm.dark, vm::changeDark)
+                GText("Dark theme", 16, mod = Modifier.weight(1f)); Switch(vm.dark, vm::setDark)
             }
         }
         Glass(Modifier.fillMaxWidth()) {
             GText("Currency", 16); Spacer(Modifier.height(8.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                listOf("\$", "€", "£", "₹").forEach { Pill(it, vm.currency == it) { vm.changeCurrency(it) } }
+                listOf("\$", "€", "£", "₹").forEach { Pill(it, vm.currency == it) { vm.setCurrency(it) } }
             }
         }
         Glass(Modifier.fillMaxWidth(), onClick = {

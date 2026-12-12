@@ -32,7 +32,7 @@ class VM(app: Application) : AndroidViewModel(app) {
     fun delete(c: Component) { viewModelScope.launch { dao.delete(c) } }
     fun markReturned(c: Component) = save(c.copy(status = "WITH_ME", person = "", fromDate = null, dueDate = null))
     fun addCategory(n: String) { if (n.isNotBlank()) viewModelScope.launch { dao.addCategory(Category(name = n.trim())) } }
-    fun changeDark(v: Boolean) { dark = v; prefs.edit().putBoolean("dark", v).apply() }
-    fun changeCurrency(v: String) { currency = v; prefs.edit().putString("cur", v).apply() }
+    fun setDark(v: Boolean) { dark = v; prefs.edit().putBoolean("dark", v).apply() }
+    fun setCurrency(v: String) { currency = v; prefs.edit().putString("cur", v).apply() }
     fun clearAll() { viewModelScope.launch(Dispatchers.IO) { db.clearAllTables(); seed() } }
 }
