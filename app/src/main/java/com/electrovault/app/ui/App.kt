@@ -83,28 +83,13 @@ fun ElectroVaultApp(vm: VM) {
     SideEffect {
         (view.context as? Activity)?.window?.let { WindowCompat.getInsetsController(it, view).isAppearanceLightStatusBars = !vm.dark }
     }
-    val tilt = rememberTilt()
+    val tilt = rememberTilt(vm.motion)
     val still = remember { mutableStateOf(Offset.Zero) }
-    val ripples = remember { mutableStateListOf<Ripple>() }
-    val scope = rememberCoroutineScope()
 
     CompositionLocalProvider(LocalDark provides vm.dark, LocalTilt provides (if (vm.motion) tilt else still)) {
         Ambient {
-            Box(Modifier.fillMaxSize()
-                .pointerInput(Unit) {
-                    awaitPointerEventScope {
-                        var down = false
-                        while (true) {
-                            val e = awaitPointerEvent(PointerEventPass.Initial)
-                            val c = e.changes.firstOrNull() ?: continue
-                            if (c.pressed && !down) { down = true; spawnRipple(ripples, scope, c.position) }
-                            else if (!c.pressed) down = false
-                        }
-                    }
-                }
-                .drawWithContent { drawContent(); drawRipples(ripples, size.maxDimension, .3f) }
-                .statusBarsPadding()) {
-                Crossfade(tab, label = "tab") { t ->
+            Box(Modifier.fillMaxSize().statusBarsPadding()) {
+                Crossfade(tab, animationSpec = tween(160), label = "tab") { t ->
                     when (t) {
                         0 -> HomeScreen(items, cats, vm.currency, query, { query = it; if (it.isNotEmpty()) tab = 1 }, open)
                         1 -> PartsScreen(items, vm.currency, query, { query = it }, open)
@@ -189,12 +174,12 @@ fun Stat(label: String, n: Int, mod: Modifier) = Glass(mod) {
 
 @Composable
 fun HomeScreen(items: List<Component>, cats: List<Category>, cur: String, query: String, onQuery: (String) -> Unit, open: (Component) -> Unit) {
-    val totalCost = items.sumOf { it.price * it.quantity }
-    val units = items.sumOf { it.quantity }
-    val low = items.filter { isLow(it) }
-    val late = items.filter { isOverdue(it) }
-    val favs = items.filter { it.favorite }
-    val top = items.groupingBy { it.category }.eachCount().entries.sortedByDescending { it.value }.take(4)
+    val totalCost = remember(items) { items.sumOf { it.price * it.quantity } }
+    val units = remember(items) { items.sumOf { it.quantity } }
+    val low = remember(items) { items.filter { isLow(it) } }
+    val late = remember(items) { items.filter { isOverdue(it) } }
+    val favs = remember(items) { items.filter { it.favorite } }
+    val top = remember(items) { items.groupingBy { it.category }.eachCount().entries.sortedByDescending { it.value }.take(4) }
     LazyColumn(contentPadding = PAD, verticalArrangement = Arrangement.spacedBy(14.dp)) {
         item { Column { GText("ElectroVault", 32, FontWeight.Bold); GText("Your lab, in liquid glass.", 14, alpha = .6f) } }
         item { GField(query, onQuery, "Search components") }
@@ -258,7 +243,7 @@ fun PartsScreen(items: List<Component>, cur: String, query: String, onQuery: (St
     var filter by remember { mutableStateOf<String?>(null) }   // null = all, "FAV" = favorites, else status
     var sort by remember { mutableIntStateOf(1) }
     val q = query.trim().lowercase()
-    val list = items.filter {
+    val list = remember(items, filter, sort, q) { items.filter {
         (filter == null || (filter == "FAV" && it.favorite) || it.status == filter) &&
             (q.isEmpty() || it.name.lowercase().contains(q) || it.category.lowercase().contains(q) ||
                 it.specs.lowercase().contains(q) || it.location.lowercase().contains(q))
@@ -270,7 +255,7 @@ fun PartsScreen(items: List<Component>, cur: String, query: String, onQuery: (St
             4 -> l.sortedByDescending { c -> c.quantity }
             else -> l
         }
-    }
+    } }
     LazyColumn(contentPadding = PAD, verticalArrangement = Arrangement.spacedBy(12.dp)) {
         item { GText("Components", 28, FontWeight.Bold) }
         item { GField(query, onQuery, "Search name, category, specs, location") }
@@ -296,8 +281,8 @@ fun PartsScreen(items: List<Component>, cur: String, query: String, onQuery: (St
 fun CategoriesScreen(items: List<Component>, cats: List<Category>, cur: String, add: (String) -> Unit, remove: (Category) -> Unit) {
     var name by remember { mutableStateOf("") }
     var pending by remember { mutableStateOf<Category?>(null) }
-    val values = cats.associate { c -> c.name to items.filter { it.category == c.name }.sumOf { it.price * it.quantity } }
-    val maxV = (values.values.maxOrNull() ?: 0.0).coerceAtLeast(1.0)
+    val values = remember(items, cats) { cats.associate { c -> c.name to items.filter { it.category == c.name }.sumOf { it.price * it.quantity } } }
+    val maxV = remember(values) { (values.values.maxOrNull() ?: 0.0).coerceAtLeast(1.0) }
     LazyColumn(contentPadding = PAD, verticalArrangement = Arrangement.spacedBy(12.dp)) {
         item { GText("Categories", 28, FontWeight.Bold) }
         item {
@@ -491,13 +476,7 @@ fun EditorScreen(init: Component?, cats: List<Category>, cur: String, onSave: (C
     val scope = rememberCoroutineScope()
     val pick = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { u: Uri? ->
         if (u != null) scope.launch {
-            val saved = withContext(Dispatchers.IO) {
-                runCatching {
-                    val f = File(ctx.filesDir, "img_${System.currentTimeMillis()}.jpg")
-                    ctx.contentResolver.openInputStream(u)!!.use { i -> f.outputStream().use { o -> i.copyTo(o) } }
-                    Uri.fromFile(f).toString()
-                }.getOrNull()
-            }
+            val saved = withContext(Dispatchers.IO) { savePhoto(ctx, u) }
             if (saved != null) photo = saved else error = "Couldn't read that image."
         }
     }

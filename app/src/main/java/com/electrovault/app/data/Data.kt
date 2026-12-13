@@ -27,9 +27,9 @@ data class Component(
     val fromDate: Long? = null,
     val dueDate: Long? = null,
     val addedAt: Long = System.currentTimeMillis(),
-    @ColumnInfo(defaultValue = "0") val favorite: Boolean = false,
-    @ColumnInfo(defaultValue = "0") val minQty: Int = 0,      // low-stock alert threshold
-    @ColumnInfo(defaultValue = "''") val location: String = ""
+    val favorite: Boolean = false,
+    val minQty: Int = 0,      // low-stock alert threshold
+    val location: String = ""
 )
 
 @Dao

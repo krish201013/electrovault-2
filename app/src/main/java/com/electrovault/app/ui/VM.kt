@@ -11,6 +11,7 @@ import androidx.room.Room
 import com.electrovault.app.data.*
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import org.json.JSONArray
@@ -22,18 +23,18 @@ class VM(app: Application) : AndroidViewModel(app) {
     private val dao = db.dao()
     private val prefs = app.getSharedPreferences("ev", 0)
 
-    val items = dao.components().stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
-    val cats = dao.categories().stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+    val items = dao.components().catch { emit(emptyList()) }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+    val cats = dao.categories().catch { emit(emptyList()) }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
     var dark by mutableStateOf(prefs.getBoolean("dark", true)); private set
     var motion by mutableStateOf(prefs.getBoolean("motion", true)); private set
     var currency by mutableStateOf(prefs.getString("cur", "\$") ?: "\$"); private set
     var message by mutableStateOf<String?>(null); private set
 
-    init { viewModelScope.launch { seed() } }
+    init { viewModelScope.launch { runCatching { seed() } } }
     private suspend fun seed() { if (dao.catCount() == 0) DefaultCats.forEach { dao.addCategory(Category(name = it)) } }
 
-    fun save(c: Component) { viewModelScope.launch { dao.save(c) } }
-    fun delete(c: Component) { viewModelScope.launch { dao.delete(c) } }
+    fun save(c: Component) { viewModelScope.launch { runCatching { dao.save(c) }.onFailure { message = "Couldn't save" } } }
+    fun delete(c: Component) { viewModelScope.launch { runCatching { dao.delete(c) }.onFailure { message = "Couldn't delete" } } }
     fun markReturned(c: Component) = save(c.copy(status = "WITH_ME", person = "", fromDate = null, dueDate = null))
     fun toggleFav(c: Component) = save(c.copy(favorite = !c.favorite))
     fun adjustQty(c: Component, delta: Int) = save(c.copy(quantity = (c.quantity + delta).coerceAtLeast(0)))
